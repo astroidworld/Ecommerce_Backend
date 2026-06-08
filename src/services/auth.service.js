@@ -19,7 +19,10 @@ const registerUser = async (data) => {
     password: hashedPassword
   });
 
-  const token = generateToken({ id: user._id, email: user.email });
+  // Clear password from returned object
+  user.password = undefined;
+
+  const token = generateToken({ id: user._id, email: user.email,firstName: user.firstName,lastName : user.lastName  });
 
   return { user, token };
 };
@@ -27,7 +30,7 @@ const registerUser = async (data) => {
 const loginUser = async (data) => {
   const { email, password } = data;
 
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ email }).select("+password");
   if (!user) throw new Error("Invalid credentials");
 
   const isMatch = await bcrypt.compare(password, user.password);
