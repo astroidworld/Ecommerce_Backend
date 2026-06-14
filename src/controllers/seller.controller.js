@@ -126,6 +126,19 @@ const verify2FA = async (req, res, next) => {
   }
 };
 
+const uploadDocuments = async (req, res, next) => {
+  try {
+    const seller = await sellerService.uploadSellerDocuments(req.user.id, req.files);
+    res.status(200).json({
+      success: true,
+      message: "Documents uploaded successfully. Verification status is now pending.",
+      data: seller,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   verifyEmail,
@@ -136,4 +149,5 @@ module.exports = {
   verify2FA,
   sendEmailOtp,
   sendPhoneOtp,
+  uploadDocuments,
 };

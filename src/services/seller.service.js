@@ -5,6 +5,7 @@ const qrcode = require("qrcode");
 const Seller = require("../models/seller.model");
 const otpService = require("./otp.service");
 const { generateToken } = require("../utils/jwt.util");
+const { uploadFromBuffer } = require("../config/cloudinary");
 
 /**
  * Register a new seller using pre-verified email and phone tokens
@@ -358,6 +359,76 @@ const sendPhoneOTP = async (phoneNumber) => {
   return true;
 };
 
+/**
+ * Upload seller documents to Cloudinary and set verification status to pending
+ * @param {string} sellerId
+ * @param {Object} files - Uploaded files containing file fields
+ */
+const uploadSellerDocuments = async (sellerId, files) => {
+  const seller = await Seller.findById(sellerId);
+  if (!seller) {
+    throw new Error("Seller not found");
+  }
+
+  // Ensure files parameter exists
+  if (!files) {
+    throw new Error("No files uploaded");
+  }
+
+  // 1. Validate required files
+  if (!files.profilePhoto || files.profilePhoto.length === 0) {
+    throw new Error("Profile Photo is required");
+  }
+  if (!files.panCardDoc || files.panCardDoc.length === 0) {
+    throw new Error("PAN Card document is required");
+  }
+  if (!files.adharCardDoc || files.adharCardDoc.length === 0) {
+    throw new Error("Aadhaar Card document is required");
+  }
+
+  // If business is registered, GST certificate is required
+  if (seller.isBusinessRegistered && (!files.gstCertificateDoc || files.gstCertificateDoc.length === 0)) {
+    throw new Error("GST Certificate document is required for registered businesses");
+  }
+
+  // 2. Upload files to Cloudinary and collect URLs
+  const uploadPromises = [];
+  const uploadFieldsMap = {};
+
+  // Helper to schedule a file upload
+  const scheduleUpload = (field, fileObj) => {
+    const promise = uploadFromBuffer(fileObj.buffer, `seller_documents/${sellerId}`).then(url => {
+      uploadFieldsMap[field] = url;
+    });
+    uploadPromises.push(promise);
+  };
+
+  scheduleUpload("profilePhoto", files.profilePhoto[0]);
+  scheduleUpload("panCardDoc", files.panCardDoc[0]);
+  scheduleUpload("adharCardDoc", files.adharCardDoc[0]);
+
+  if (files.gstCertificateDoc && files.gstCertificateDoc.length > 0) {
+    scheduleUpload("gstCertificateDoc", files.gstCertificateDoc[0]);
+  }
+
+  // Wait for all uploads to complete
+  await Promise.all(uploadPromises);
+
+  // 3. Update seller document in DB
+  seller.profilePhoto = uploadFieldsMap.profilePhoto;
+  seller.panCardDoc = uploadFieldsMap.panCardDoc;
+  seller.adharCardDoc = uploadFieldsMap.adharCardDoc;
+  
+  if (uploadFieldsMap.gstCertificateDoc) {
+    seller.gstCertificateDoc = uploadFieldsMap.gstCertificateDoc;
+  }
+
+  seller.verificationStatus = "pending";
+  await seller.save();
+
+  return seller;
+};
+
 module.exports = {
   registerSeller,
   verifyEmailOTP,
@@ -368,4 +439,5 @@ module.exports = {
   verify2FA,
   sendEmailOTP,
   sendPhoneOTP,
+  uploadSellerDocuments,
 };

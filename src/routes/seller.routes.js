@@ -3,6 +3,7 @@ const router = express.Router();
 const sellerController = require("../controllers/seller.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 const twoFactorAuthMiddleware = require("../middlewares/twoFactorAuth.middleware");
+const { sellerDocumentsUpload } = require("../middlewares/upload.middleware");
 
 /**
  * @openapi
@@ -442,5 +443,74 @@ router.post("/2fa/verify-setup", twoFactorAuthMiddleware, sellerController.verif
  *         description: Unauthorized. Invalid 2FA tempToken.
  */
 router.post("/2fa/verify", twoFactorAuthMiddleware, sellerController.verify2FA);
+
+/**
+ * @openapi
+ * /api/seller/upload-documents:
+ *   post:
+ *     summary: Upload seller verification documents to Cloudinary
+ *     tags:
+ *       - Seller Verification
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - profilePhoto
+ *               - panCardDoc
+ *               - adharCardDoc
+ *             properties:
+ *               profilePhoto:
+ *                 type: string
+ *                 format: binary
+ *                 description: Seller profile image
+ *               panCardDoc:
+ *                 type: string
+ *                 format: binary
+ *                 description: PAN card image/PDF
+ *               gstCertificateDoc:
+ *                 type: string
+ *                 format: binary
+ *                 description: GST registration certificate (Required if seller is registered)
+ *               adharCardDoc:
+ *                 type: string
+ *                 format: binary
+ *                 description: Aadhaar card image/PDF
+ *     responses:
+ *       200:
+ *         description: Documents uploaded successfully. Verification status is pending.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     profilePhoto:
+ *                       type: string
+ *                     panCardDoc:
+ *                       type: string
+ *                     gstCertificateDoc:
+ *                       type: string
+ *                     adharCardDoc:
+ *                       type: string
+ *                     verificationStatus:
+ *                       type: string
+ *                       example: "pending"
+ *       400:
+ *         description: Validation error or missing files
+ *       401:
+ *         description: Unauthorized. Active login session token required.
+ */
+router.post("/upload-documents", authMiddleware, sellerDocumentsUpload, sellerController.uploadDocuments);
 
 module.exports = router;

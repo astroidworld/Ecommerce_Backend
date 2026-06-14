@@ -20,6 +20,15 @@ const sellerSchema = new mongoose.Schema(
     gstNumber: { type: String, trim: true },
     panNumber: { type: String, trim: true },
     acceptedTerms: { type: Boolean, required: true },
+    profilePhoto: { type: String },
+    panCardDoc: { type: String },
+    gstCertificateDoc: { type: String },
+    adharCardDoc: { type: String },
+    verificationStatus: {
+      type: String,
+      enum: ["not_started", "pending", "approved", "rejected"],
+      default: "not_started",
+    },
   },
   { timestamps: true }
 );
